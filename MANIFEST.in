@@ -1,0 +1,3 @@
+include LICENSE README.md VERIFICATION.md
+recursive-include examples *.ipynb
+recursive-include tests *.py

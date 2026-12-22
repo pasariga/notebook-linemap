@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "notebook-linemap"
+version = "0.1.0"
+description = "Map Jupyter cell diagnostics to physical .ipynb source spans for code review"
+requires-python = ">=3.10"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+
+[project.scripts]
+notebook-linemap = "notebook_linemap.cli:main"
+
+[tool.setuptools]
+packages = ["notebook_linemap"]
