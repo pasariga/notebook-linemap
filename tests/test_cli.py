@@ -79,6 +79,20 @@ class CliTests(unittest.TestCase):
         self.assertEqual((rc, out), (2, ""))
         self.assertIn("requires Python", err)
 
+    def test_ambiguous_kernel_is_not_a_clean_report(self):
+        for meta in (
+            {"language_info": {"name": "Python"}},
+            {"language_info": {"name": "PYTHON"}, "kernelspec": {"language": "python"}},
+            {"kernelspec": {"name": "python3", "display_name": "Python 3"}},
+        ):
+            with self.subTest(meta=meta):
+                doc = json.loads(self.file.read_bytes())
+                doc["metadata"] = meta
+                self.file.write_text(json.dumps(doc))
+                rc, out, err = self.call("ruff", "--root", self.dir, self.file)
+                self.assertEqual((rc, out), (2, ""))
+                self.assertIn("requires Python", err)
+
     def test_unavailable_ruff(self):
         rc, out, _ = self.call(
             "ruff",

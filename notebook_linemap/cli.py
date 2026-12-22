@@ -59,7 +59,9 @@ def run_ruff(args):
         raw = p.read_bytes()
         seen[p] = _digest(raw)
         nm = NotebookMap(raw)
-        if any(name.lower() != "python" for name in nm.languages):
+        if nm.has_language_metadata and (
+            not nm.languages or any(name != "python" for name in nm.languages)
+        ):
             raise MappingError(
                 f"Ruff adapter requires Python notebook metadata: {p.name}"
             )

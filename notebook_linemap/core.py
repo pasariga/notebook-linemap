@@ -168,6 +168,7 @@ class NotebookMap:
         cells = None
         version = None
         self.languages = []
+        self.has_language_metadata = False
 
         def token():
             start = c.pos()
@@ -212,6 +213,7 @@ class NotebookMap:
                         ("language_info", "name"),
                         ("kernelspec", "language"),
                     ):
+                        self.has_language_metadata |= section in meta
                         item = meta.get(section)
                         if isinstance(item, dict) and isinstance(
                             item.get(keyname), str
