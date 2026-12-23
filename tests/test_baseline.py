@@ -46,6 +46,49 @@ def hit(cell=1, message="undefined", code="F821"):
 
 
 class TestMatching(unittest.TestCase):
+    def test_legacy_positional_scope(self):
+        def book(cells, output=None):
+            return NotebookMap(
+                json.dumps(
+                    {
+                        "nbformat": 4,
+                        "cells": [
+                            {
+                                "cell_type": kind,
+                                "source": source,
+                                "outputs": output or [],
+                            }
+                            for kind, source in cells
+                        ],
+                    }
+                ).encode()
+            )
+
+        cells = [("markdown", "title"), ("code", "oops"), ("code", "okay")]
+        before, cleared = book(cells, ["some old output"]), book(cells)
+        self.assertEqual(
+            [x[0] for x in compare(before, [hit(2)], cleared, [hit(2), hit(2)])],
+            ["matched", "new_observation"],
+        )
+        for changed, after_cell in [
+            (cells[::-1], 2),
+            ([("markdown", "edited"), *cells[1:]], 2),
+            ([cells[0], ("markdown", "oops"), cells[2]], 2),
+            ([cells[0], cells[1]], 2),
+            ([*cells, ("code", "added")], 2),
+        ]:
+            self.assertEqual(
+                compare(before, [hit(2)], book(changed), [hit(after_cell)])[0][0],
+                "needs_review",
+            )
+        for cells2 in [
+            [("code", "oops"), ("code", "oops")],
+            [("markdown", "oops"), ("code", "oops")],
+            [("custom-cell", "some"), ("code", "oops")],
+        ]:
+            b = book(cells2)
+            self.assertEqual(compare(b, [hit(2)], b, [hit(2)])[0][0], "needs_review")
+
     def test_multiset(self):
         book = NotebookMap(notebook(["ok"], ["oops"]))
         states = compare(book, [hit()], book, [hit(), hit()])

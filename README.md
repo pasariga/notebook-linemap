@@ -57,7 +57,7 @@ notebook-linemap ruff-delta --base /tmp/before.ipynb examples/demo.ipynb --selec
 
 Supply both files explicitly. Each entire notebook is passed to the **same installed Ruff, rules and current target filename**. Thus a per-file ignore matching the temporary baseline filename is not applied. This tests the two snapshots under today's project settings; it does not reconstruct historical project configurations, or freeze settings or executables edited concurrently. Run on a stable checkout. Content changes to either input during the comparison are detected.
 
-The report omits only a one-to-one match with the same unique cell ID, unchanged decoded cell source, and identical rule, severity, message and cell-relative span. When the same rule and message might refer to a different occurrence and the mapping is ambiguous, the finding stays in the report with `comparison: needs_review`. `new_observation` means the identical observation was absent in the baseline for an otherwise unchanged cell, or the rule, severity and message were absent from that baseline entirely. Neither is a claim about when an underlying defect arose. A malformed or incomplete baseline with a file-level or syntax diagnostic is refused. There is no patching, suppression in the notebook, or guesswork based on equal rule counts.
+The report omits only one-to-one matches with identical rule, severity, message and cell-relative span. Normally the same unique cell ID and unchanged decoded source anchor the match. For older notebooks without IDs, a code cell can instead match by its original position **only** if its source occurs once in the entire notebook and both files have exactly the same ordered sequence of cell types, IDs and decoded sources. Clearing outputs or changing JSON indentation alone can qualify; any source edit, insertion, deletion, or reordering that changes this sequence disables the fallback. Repeated source and duplicate IDs cannot anchor an ID-less match. When the same rule and message might refer to a different occurrence and the mapping is ambiguous, the finding stays in the report with `comparison: needs_review`. `new_observation` means the identical observation was absent in the baseline for an otherwise unchanged cell, or the rule, severity and message were absent from that baseline entirely. Neither is a claim about when an underlying defect arose. A malformed or incomplete baseline with a file-level or syntax diagnostic is refused. There is no patching, suppression in the notebook, or guesswork based on equal rule counts.
 
 The run's `properties.notebookComparison` records both input digests and counts. Add `--include-matched` for a full audit; `--fail-on-findings` returns 1 for new **or uncertain** current observations, never for matched ones. This is not a general SARIF diff: it performs fresh whole-notebook Ruff evaluations and uses Jupyter cell identity. Pass its results to a whole-file/no-filter review mode to keep cross-cell regressions outside added Git lines visible. For ordinary navigation without baseline comparisons, continue to use `ruff`.
 
@@ -88,6 +88,10 @@ python -m unittest discover -s tests
 ```
 
 In addition to Unicode, repeated text and stale-file checks, the suite verifies character ranges across randomized JSON token boundaries. Read [verification notes](VERIFICATION.md) for the public fixtures and tested boundaries.
+
+## 0.2.0a3 changes
+
+The comparison can recognize unchanged lint findings in legacy notebooks when only outputs or serialization change. See the [real notebook and nbstripout replay](VERIFICATION.md#legacy-notebooks-without-cell-ids).
 
 ## 0.2.0a2 changes
 

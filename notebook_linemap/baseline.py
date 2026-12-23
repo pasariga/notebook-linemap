@@ -30,19 +30,45 @@ def compare(old, before, new, after):
         if c.id and old_ids[c.id] == new_ids[c.id] == 1:
             previous[c.id] = c.source
 
+    # Legacy nbformat-4 files predate IDs. Only trust an ID-less slot if
+    # the full ordered layout survives and its code text occurs just once.
+    # Report observation continuity, not execution state or logical ancestry.
+    positional = set()
+    if (
+        any(c.id is None for c in old.cells)
+        and len(old.cells) == len(new.cells)
+        and all(
+            a.cell_type in ("code", "markdown", "raw")
+            and a.cell_type == b.cell_type
+            and a.id == b.id
+            and a.source == b.source
+            for a, b in zip(old.cells, new.cells)
+        )
+    ):
+        occurrences = Counter(c.source for c in old.cells)
+        positional = {
+            i
+            for i, c in enumerate(old.cells, 1)
+            if c.id is None and c.cell_type == "code" and occurrences[c.source] == 1
+        }
+
     def eligible(m, d):
         cell = d.get("cell")
         if type(cell) is not int or not 1 <= cell <= len(m.cells):
             return None
         c = m.cells[cell - 1]
-        if c.id not in previous or c.source != previous[c.id]:
+        if cell in positional:
+            anchor = ("slot", cell)
+        elif c.id in previous and c.source == previous[c.id]:
+            anchor = ("id", c.id)
+        else:
             return None
         try:
             s, sc, e, ec = _span(d)
             m.region(cell, Point(s, sc), Point(e, ec))
         except (MappingError, KeyError, TypeError):
             return None
-        return (c.id, _key(d), (s, sc, e, ec))
+        return (anchor, _key(d), (s, sc, e, ec))
 
     if any(
         not d.get("cell") or d.get("code") in (None, "invalid-syntax", "E902", "E999")
@@ -61,7 +87,11 @@ def compare(old, before, new, after):
             outcomes.append(
                 (
                     "matched",
-                    "same unique cell ID, unchanged cell source, identical diagnostic and span",
+                    (
+                        "same ID-less slot in unchanged ordered cell layout, unique code source, identical diagnostic and span"
+                        if sig[0][0] == "slot"
+                        else "same unique cell ID, unchanged cell source, identical diagnostic and span"
+                    ),
                 )
             )
         elif sig is not None:

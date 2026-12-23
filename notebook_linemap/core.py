@@ -86,7 +86,8 @@ class _Cursor:
 
 
 class Cell:
-    def __init__(self, tokens, cell_id, raw):
+    def __init__(self, tokens, cell_id, raw, cell_type=None):
+        self.cell_type = cell_type
         self.tokens = tokens
         self.id = cell_id
         self._raw = raw
@@ -180,9 +181,10 @@ class NotebookMap:
         def cell():
             source = None
             ident = None
+            cell_type = None
 
             def field(key):
-                nonlocal source, ident
+                nonlocal source, ident, cell_type
                 if key == "source":
                     anchor = c.pos()
                     source = (
@@ -190,6 +192,8 @@ class NotebookMap:
                         if self.text.startswith("[", anchor)
                         else [token()]
                     )
+                elif key == "cell_type":
+                    cell_type = c.value()
                 elif key == "id":
                     ident = c.value()
                     if not isinstance(ident, str):
@@ -200,7 +204,7 @@ class NotebookMap:
             c.object(field)
             if source is None:
                 raise MappingError("cell has no source")
-            return Cell(source, ident, self.text)
+            return Cell(source, ident, self.text, cell_type)
 
         def root(key):
             nonlocal cells, version
