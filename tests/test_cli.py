@@ -105,6 +105,56 @@ class CliTests(unittest.TestCase):
         self.assertEqual((rc, out), (2, ""))
 
     @unittest.skipUnless(
+        os.environ.get("RUFF_BIN") or shutil.which("ruff"), "requires Ruff"
+    )
+    def test_case_preserved_for_notebook_frontend_and_per_file_policy(self):
+        exe = os.environ.get("RUFF_BIN") or shutil.which("ruff")
+        # With numeric execution_count the raw JSON is valid Python data. Wrong
+        # frontend selection therefore returns a *clean* F821 result.
+        data = json.loads(self.file.read_text())
+        data["cells"][1]["execution_count"] = 3
+        fixtures = self.dir / "fixtures"
+        fixtures.mkdir()
+        (self.dir / "ruff.toml").write_text(
+            '[lint.per-file-ignores]\n"fixtures/skip.IpYnB" = ["F821"]\n'
+        )
+        for name, expected in (
+            ("file.ipynb", 2),
+            ("file.IPYNB", 2),
+            ("file.IpYnB", 2),
+            ("skip.IpYnB", 0),
+        ):
+            with self.subTest(name=name):
+                path = fixtures / name
+                path.write_text(json.dumps(data))
+                rc, report, err = self.call(
+                    "ruff",
+                    "--select",
+                    "F821",
+                    "--root",
+                    self.dir,
+                    "--executable",
+                    exe,
+                    "--fail-on-findings",
+                    path,
+                )
+                self.assertEqual(rc, int(expected > 0), err)
+                run = json.loads(report)["runs"][0]
+                self.assertEqual(
+                    run["artifacts"][0]["location"]["uri"], "fixtures/" + name
+                )
+                findings = run["results"]
+                self.assertEqual(
+                    [item["properties"]["cell"] for item in findings], [2] * expected
+                )
+                self.assertEqual(
+                    [item["message"]["text"] for item in findings],
+                    ["Undefined name `oops`", "Undefined name `missing`"]
+                    if expected
+                    else [],
+                )
+
+    @unittest.skipUnless(
         os.environ.get("RUFF_BIN") or shutil.which("ruff"),
         "install Ruff or set RUFF_BIN",
     )

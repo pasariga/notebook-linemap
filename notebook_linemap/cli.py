@@ -76,7 +76,7 @@ def run_ruff(args):
             "--no-fix-only",
             "--no-force-exclude",
             "--extension",
-            "ipynb:ipynb",
+            f"{p.suffix[1:]}:ipynb",
             "--output-format=json",
             "--stdin-filename",
             str(p),
