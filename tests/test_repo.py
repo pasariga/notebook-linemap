@@ -118,6 +118,23 @@ class RepoCLI(unittest.TestCase):
         run = json.loads(o.getvalue())["runs"][0] if o.getvalue() else None
         return rc, run, e.getvalue()
 
+    def test_uppercase_notebook_is_not_clean_after_definition_removed(self):
+        path = "nested/work.IPYNB"
+        self.edit(
+            path, nb([("definition", "x=1"), ("expr", "print(x)")]).replace("null", "3")
+        )
+        base = self.commit()
+        self.edit(path, nb([("expr", "print(x)")]).replace("null", "3"))
+        head = self.commit()
+        rc, run, err = self.call(base, head, "--isolated")
+        self.assertEqual(rc, 1, err)
+        self.assertEqual(len(run["results"]), 1)
+        hit = run["results"][0]
+        self.assertEqual(
+            (hit["ruleId"], hit["message"]["text"], hit["properties"]["cell"]),
+            ("F821", "Undefined name `x`", 1),
+        )
+
     def test_bare_immutable_not_dirty_filters_hooks_env(self):
         file = "deep space/#work.ipynb"
         self.edit(

@@ -1,6 +1,6 @@
 # Review new notebook lint findings in a pull request
 
-For the **v0.2.0a1 preview**. In a repository containing Python notebooks, add this file as `.github/workflows/notebook-review.yml`. It compares the PR's exact base and head commits with a fixed F821 (undefined name) policy. One removed definition can affect a cell on a line the PR didn't edit, so the gate uses all comparable findings, not an added-line filter.
+For the **v0.2.0a2 preview**. In a repository containing Python notebooks, add this file as `.github/workflows/notebook-review.yml`. It compares the PR's exact base and head commits with a fixed F821 (undefined name) policy. One removed definition can affect a cell on a line the PR didn't edit, so the gate uses all comparable findings, not an added-line filter.
 
 ```yaml
 name: Notebook lint delta
@@ -30,7 +30,7 @@ jobs:
           python -m venv notebook-review-env
           py="$RUNNER_TEMP/notebook-review-env/bin/python"
           "$py" -I -m pip --isolated install \
-            "https://github.com/pasariga/notebook-linemap/releases/download/v0.2.0a1/notebook_linemap-0.2.0a1-py3-none-any.whl" \
+            "https://github.com/pasariga/notebook-linemap/releases/download/v0.2.0a2/notebook_linemap-0.2.0a2-py3-none-any.whl" \
             "ruff==0.17.8"
           set +e
           "$py" -I -m notebook_linemap git-delta \
@@ -45,6 +45,8 @@ jobs:
           fi
           exit "$result"
 ```
+
+This compares **two complete endpoint trees**, not the edits attributable to the PR author. If the base branch has moved since the fork, those differences are included. To compare from the fork point instead, resolve `git merge-base "$BASE_SHA" "$HEAD_SHA"` and pass that verified commit as `--base`.
 
 **Exit codes:** 0 means no new or uncertain observation under this explicit comparison, not “the repository has no lint errors”; 1 means findings require review; 2 means inputs or policies could not be compared. Watch for missing commits in shallow repositories. No notebook cells or PR-provided scripts are run. The job doesn't upload the SARIF, post comments, or use `pull_request_target`.
 

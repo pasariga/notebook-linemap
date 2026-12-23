@@ -88,3 +88,7 @@ python -m unittest discover -s tests
 ```
 
 In addition to Unicode, repeated text and stale-file checks, the suite verifies character ranges across randomized JSON token boundaries. Read [verification notes](VERIFICATION.md) for the public fixtures and tested boundaries.
+
+## 0.2.0a2 changes
+
+Ruff now treats every accepted spelling of `.ipynb` (for example, `.IPYNB` and `.IpYnB`) as a notebook rather than Python source. The original filename, including its case, is preserved for path-based lint policy and report links. Lowercase notebook behavior is unchanged.
