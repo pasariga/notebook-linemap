@@ -1,3 +1,3 @@
-from .core import MappingError, NotebookMap, Point
+from .core import MappingError, NotebookMap, Point, SourceRange
 
-__all__ = ["MappingError", "NotebookMap", "Point"]
+__all__ = ["MappingError", "NotebookMap", "Point", "SourceRange"]
