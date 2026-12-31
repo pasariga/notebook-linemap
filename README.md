@@ -15,6 +15,29 @@ notebook-linemap locate examples/demo.ipynb --cell-id ex --row 1 --column 17 --e
 
 Use `--cell 2` instead of an ID for a one-based index counting **all** cells, including Markdown and raw cells (not execution count). Cell coordinates are one-based. End positions are exclusive. Input columns are Unicode code points or, with `--unit utf16`, UTF-16 code units; a column cutting a surrogate pair is rejected. The JSON result always uses code-point columns. Every location belongs to the exact bytes identified by the output SHA-256.
 
+To map a **physical JSON line range back to source**, for example when
+reviewing an inline diff on a notebook:
+
+```sh
+notebook-linemap raw-lines examples/demo.ipynb --start-line 21 --end-line 21
+# Optionally require the exact revision with --sha256 <digest>.
+```
+
+The result contains every intersecting cell and its half-open
+`startOffset`/`endOffset` in decoded Unicode code points. Lines are 1-based
+and the end line is inclusive. Raw lines follow Git's LF/CRLF convention;
+a final newline does not add a virtual line. An empty list means no source characters were
+on those lines; a minified line can intersect several cells. A raw line may
+contain only part of a source token or several logical lines. Metadata,
+outputs, quotes and JSON separators do not count as source. The digest identifies
+the bytes actually read; `--sha256` rejects a mismatched revision rather than
+guessing where an old review comment belongs. This does not resolve historical
+GitHub comment anchors or infer an exact column from a line-only comment.
+
+The Python API is `NotebookMap(raw).source_at_raw_lines(start_line, end_line)`;
+each `SourceRange` has `cell`, `start` and `end` fields. Offsets can be used
+to slice `mapping.cells[r.cell - 1].source[r.start:r.end]`.
+
 To lint explicit files and produce a portable SARIF 2.1.0 report, install [Ruff](https://docs.astral.sh/ruff/) separately:
 
 ```sh

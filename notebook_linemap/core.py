@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import re
-from bisect import bisect_right
+from bisect import bisect_left, bisect_right
 from dataclasses import dataclass
 from functools import cached_property
 
@@ -28,6 +28,15 @@ class Point:
 
     line: int
     column: int
+
+
+@dataclass(frozen=True)
+class SourceRange:
+    """A cell's half-open decoded Unicode-code-point offsets."""
+
+    cell: int
+    start: int
+    end: int
 
 
 class _Cursor:
@@ -230,6 +239,42 @@ class NotebookMap:
         if type(version) is not int or version != 4 or cells is None:
             raise MappingError("expected an nbformat 4 notebook with cells")
         self.cells = cells
+
+    @cached_property
+    def _raw_line_starts(self):
+        # Git counts LF-delimited lines; a final LF does not create another line.
+        return [0] + [
+            m.end() for m in re.finditer("\n", self.text) if m.end() < len(self.text)
+        ]
+
+    def source_at_raw_lines(
+        self, start_line: int, end_line: int | None = None
+    ) -> list[SourceRange]:
+        """Return source intersections with inclusive physical JSON lines.
+
+        A line may contain multiple cells or no source. Offsets refer to decoded
+        cell text, not raw JSON; delimiters and metadata are never included.
+        """
+        end_line = start_line if end_line is None else end_line
+        if (
+            type(start_line) is not int
+            or type(end_line) is not int
+            or not 1 <= start_line <= end_line <= len(self._raw_line_starts)
+        ):
+            raise MappingError("raw line range out of bounds")
+        lo = self._raw_line_starts[start_line - 1]
+        hi = (
+            self._raw_line_starts[end_line]
+            if end_line < len(self._raw_line_starts)
+            else len(self.text)
+        )
+        ranges = []
+        for index, cell in enumerate(self.cells, 1):
+            starts, ends = cell._spans
+            a, b = bisect_right(ends, lo), bisect_left(starts, hi)
+            if a < b:
+                ranges.append(SourceRange(index, a, b))
+        return ranges
 
     def by_id(self, cell_id):
         """Return the one-based cell index for a unique ID."""

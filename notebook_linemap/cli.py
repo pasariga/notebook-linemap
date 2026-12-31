@@ -44,6 +44,28 @@ def locate(args):
     }, 0
 
 
+def raw_lines(args):
+    raw = args.notebook.read_bytes()
+    digest = _digest(raw)
+    if args.sha256 is not None and args.sha256.lower() != digest:
+        raise MappingError("notebook SHA-256 does not match the requested revision")
+    mapping = NotebookMap(raw)
+    ranges = mapping.source_at_raw_lines(args.start_line, args.end_line)
+    return {
+        "sha256": digest,
+        "offsetUnit": "unicodeCodePoints",
+        "ranges": [
+            {
+                "cell": r.cell,
+                "id": mapping.cells[r.cell - 1].id,
+                "startOffset": r.start,
+                "endOffset": r.end,
+            }
+            for r in ranges
+        ],
+    }, 0
+
+
 def run_ruff(args):
     root = args.root.resolve(strict=True)
     artifacts = []
@@ -167,6 +189,14 @@ def main(argv=None):
     loc.add_argument("--end-column", type=int)
     loc.add_argument("--unit", choices=["codepoint", "utf16"], default="codepoint")
     loc.set_defaults(func=locate)
+    rev = subs.add_parser(
+        "raw-lines", help="map physical JSON lines to cell source offsets"
+    )
+    rev.add_argument("notebook", type=Path)
+    rev.add_argument("--start-line", type=int, required=True)
+    rev.add_argument("--end-line", type=int, help="inclusive; defaults to start line")
+    rev.add_argument("--sha256", help="require this exact notebook SHA-256")
+    rev.set_defaults(func=raw_lines)
     rr = subs.add_parser(
         "ruff", help="lint explicit notebooks on stdin and emit raw-file SARIF"
     )
